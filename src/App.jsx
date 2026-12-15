@@ -9,6 +9,7 @@ import { playRomanticChime } from './utils/chime';
 export default function App() {
   const [stage, setStage] = useState('envelope'); // 'envelope' | 'invite' | 'celebration'
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [dodgeCount, setDodgeCount] = useState(0);
 
   const handleOpenEnvelope = () => {
     if (soundEnabled) playRomanticChime('open');
@@ -19,7 +20,8 @@ export default function App() {
     if (soundEnabled) playRomanticChime('dodge');
   };
 
-  const handleAccept = () => {
+  const handleAccept = (attempts = 0) => {
+    setDodgeCount(attempts);
     if (soundEnabled) playRomanticChime('celebrate');
     setStage('celebration');
   };
@@ -48,7 +50,9 @@ export default function App() {
         <DateInvitation onAccept={handleAccept} onDodge={handleDodge} />
       )}
 
-      {stage === 'celebration' && <CelebrationView onSparkle={handleSparkle} />}
+      {stage === 'celebration' && (
+        <CelebrationView dodgeCount={dodgeCount} onSparkle={handleSparkle} />
+      )}
     </div>
   );
 }

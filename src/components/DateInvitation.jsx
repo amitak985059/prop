@@ -17,7 +17,7 @@ const ROMANTIC_PLEAS = [
   'I promise good food, warm conversation, and my undivided attention.',
   'Wait—did your cursor just slip? Let me move that out of your way.',
   'Even the universe is gently nudging you toward Yes.',
-  'I already picked out the best spot just for us...',
+  'I already have a surprise place in mind just for us...',
   'You are making my heart race, and I have not even picked you up yet.',
   'Almost there... I knew you could not resist forever.',
   'Looks like "No" officially retired. Only one sweet answer remains!',
@@ -26,12 +26,21 @@ const ROMANTIC_PLEAS = [
 export default function DateInvitation({ onAccept, onDodge }) {
   const [dodgeCount, setDodgeCount] = useState(0);
   const [floatingPos, setFloatingPos] = useState(null);
+  const [puffs, setPuffs] = useState([]);
 
   const yesBtnRef = useRef(null);
   const noBtnRef = useRef(null);
   const lastDodgeTimeRef = useRef(0);
 
   const isConvertedToYes = dodgeCount >= MAX_DODGES;
+
+  const spawnDodgePuff = useCallback((x, y) => {
+    const id = Date.now() + Math.random();
+    setPuffs((prev) => [...prev.slice(-5), { id, x, y }]);
+    setTimeout(() => {
+      setPuffs((prev) => prev.filter((p) => p.id !== id));
+    }, 750);
+  }, []);
 
   const computeSafePosition = useCallback((pointerX, pointerY) => {
     const padding = 24;
@@ -53,7 +62,6 @@ export default function DateInvitation({ onAccept, onDodge }) {
       const x = padding + Math.random() * Math.max(1, maxX - padding);
       const y = padding + Math.random() * Math.max(1, maxY - padding);
 
-      // Avoid overlapping the Yes button (with generous margin)
       if (yesRect) {
         const margin = 28;
         const overlapsYes =
@@ -67,7 +75,6 @@ export default function DateInvitation({ onAccept, onDodge }) {
       const centerX = x + btnWidth / 2;
       const centerY = y + btnHeight / 2;
 
-      // Prefer spots far from current pointer so it feels nimble and uncatchable
       const distFromPointer =
         typeof pointerX === 'number' && typeof pointerY === 'number'
           ? Math.hypot(centerX - pointerX, centerY - pointerY)
@@ -94,17 +101,24 @@ export default function DateInvitation({ onAccept, onDodge }) {
         event.stopPropagation();
       }
 
-      // Prevent duplicate rapid triggers from pointer + mouse + focus firing simultaneously
       const now = Date.now();
       if (now - lastDodgeTimeRef.current < 140) return;
       lastDodgeTimeRef.current = now;
+
+      // Spawn a little heart puff right where the No button vanished from
+      const currentRect = noBtnRef.current?.getBoundingClientRect();
+      if (currentRect) {
+        spawnDodgePuff(
+          currentRect.left + currentRect.width / 2,
+          currentRect.top + currentRect.height / 2
+        );
+      }
 
       const nextCount = dodgeCount + 1;
       setDodgeCount(nextCount);
       onDodge?.();
 
       if (nextCount >= MAX_DODGES) {
-        // Return button cleanly into the card transformed into a Yes button
         setFloatingPos(null);
         return;
       }
@@ -115,10 +129,9 @@ export default function DateInvitation({ onAccept, onDodge }) {
       const nextPos = computeSafePosition(pointerX, pointerY);
       setFloatingPos(nextPos);
     },
-    [computeSafePosition, dodgeCount, isConvertedToYes, onDodge]
+    [computeSafePosition, dodgeCount, isConvertedToYes, onDodge, spawnDodgePuff]
   );
 
-  // Keep floating button safely inside viewport if window is resized
   useEffect(() => {
     if (!floatingPos) return undefined;
 
@@ -129,8 +142,14 @@ export default function DateInvitation({ onAccept, onDodge }) {
         const btnWidth = noBtnRef.current?.offsetWidth || 170;
         const btnHeight = noBtnRef.current?.offsetHeight || 50;
         return {
-          x: Math.min(Math.max(padding, prev.x), Math.max(padding, window.innerWidth - btnWidth - padding)),
-          y: Math.min(Math.max(padding, prev.y), Math.max(padding, window.innerHeight - btnHeight - padding)),
+          x: Math.min(
+            Math.max(padding, prev.x),
+            Math.max(padding, window.innerWidth - btnWidth - padding)
+          ),
+          y: Math.min(
+            Math.max(padding, prev.y),
+            Math.max(padding, window.innerHeight - btnHeight - padding)
+          ),
         };
       });
     };
@@ -143,7 +162,12 @@ export default function DateInvitation({ onAccept, onDodge }) {
   const currentNoLabel = isConvertedToYes
     ? 'Yes, obviously! 💖'
     : NO_BUTTON_LABELS[Math.min(dodgeCount, NO_BUTTON_LABELS.length - 1)];
-  const currentPlea = ROMANTIC_PLEAS[Math.min(dodgeCount, ROMANTIC_PLEAS.length - 1)];
+  const currentPlea =
+    ROMANTIC_PLEAS[Math.min(dodgeCount, ROMANTIC_PLEAS.length - 1)];
+
+  const handleAcceptClick = () => {
+    onAccept(dodgeCount);
+  };
 
   const noButtonElement = (
     <button
@@ -164,7 +188,7 @@ export default function DateInvitation({ onAccept, onDodge }) {
       onPointerEnter={!isConvertedToYes ? triggerDodge : undefined}
       onTouchStart={!isConvertedToYes ? triggerDodge : undefined}
       onFocus={!isConvertedToYes ? triggerDodge : undefined}
-      onClick={isConvertedToYes ? onAccept : triggerDodge}
+      onClick={isConvertedToYes ? handleAcceptClick : triggerDodge}
     >
       {isConvertedToYes && <Heart size={17} fill="currentColor" />}
       <span>{currentNoLabel}</span>
@@ -172,7 +196,7 @@ export default function DateInvitation({ onAccept, onDodge }) {
   );
 
   return (
-    <main className="romantic-card stage-enter">
+    <main className="romantic-card card-glow-ring stage-enter">
       <div className="emblem-badge" aria-hidden="true">
         <Heart size={36} fill="#fb7185" color="#ffe4e6" strokeWidth={1.6} />
       </div>
@@ -184,8 +208,8 @@ export default function DateInvitation({ onAccept, onDodge }) {
 
       <p className="invite-message">
         Every moment feels a little warmer and brighter when you are around. Let
-        me take you out for an unforgettable evening of laughter, sweet stories,
-        and memories made just for the two of us.
+        me plan a surprise evening of laughter, sweet stories, and memories made
+        just for the two of us.
       </p>
 
       <div className="plea-banner" aria-live="polite">
@@ -199,14 +223,33 @@ export default function DateInvitation({ onAccept, onDodge }) {
           type="button"
           className="btn-yes"
           style={{ transform: `scale(${yesScale})` }}
-          onClick={onAccept}
+          onClick={handleAcceptClick}
         >
           <Heart size={19} fill="currentColor" />
           <span>Yes, I&apos;d love to!</span>
         </button>
 
-        {floatingPos ? createPortal(noButtonElement, document.body) : noButtonElement}
+        {floatingPos
+          ? createPortal(noButtonElement, document.body)
+          : noButtonElement}
       </div>
+
+      {puffs.length > 0 &&
+        createPortal(
+          <>
+            {puffs.map((puff) => (
+              <span
+                key={puff.id}
+                className="dodge-puff"
+                style={{ left: `${puff.x}px`, top: `${puff.y}px` }}
+                aria-hidden="true"
+              >
+                💕
+              </span>
+            ))}
+          </>,
+          document.body
+        )}
     </main>
   );
 }
